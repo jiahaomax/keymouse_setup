@@ -1,0 +1,43 @@
+{
+  "format": 2,
+  "repository": "jiahaomax/keymouse_setup",
+  "themes": [
+    {
+      "type": "file",
+      "folder": "default",
+      "name": "Keymouse-default-1.0.0.keymousetheme",
+      "size": 1801,
+      "sha": "a1e57426750d5b1f5ae5328bfa1d0e245b70f68e",
+      "title": "默认主题",
+      "release": "1.0.0",
+      "author": "jiahaomax",
+      "updated": "2026-12-14",
+      "description": "经典侧栏与双屏标识。默认使用松绿，也可在同一套主题中切换浅色、深色配色。",
+      "palettes": [
+        "松绿",
+        "青瓷",
+        "深海蓝",
+        "琥珀纸",
+        "樱桃苏打",
+        "紫藤",
+        "石墨夜",
+        "极光绿",
+        "暗莓"
+      ],
+      "sha256": "65b9d69c96f800d736c746fca320d6157bdff44984069b15b0aa821ccf7f82d9",
+      "thumbnailSha256": "27036d8ac6e7b183255c3f1862b08643a70bdcf9e9e6122ea00eae323dff8103",
+      "images": [
+        {
+          "name": "01-home.png",
+          "size": 20411,
+          "sha256": "c63063f8f078653c7819f7659513fe0ca195d8a90e210ca02c34f35cc3996a86"
+        },
+        {
+          "name": "02-palettes.png",
+          "size": 34301,
+          "sha256": "cf06023a92467129158c060334b7a0c6d069012ac08e4a38ce0aa8dd1cdc9716"
+        }
+      ]
+    }
+  ]
+}
