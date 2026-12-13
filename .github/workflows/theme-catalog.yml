@@ -1,0 +1,56 @@
+name: 更新 Keymouse 主题目录和缩略图
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'themes/**'
+      - '.github/scripts/Build-ThemeCatalog.ps1'
+      - '.github/workflows/theme-catalog.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keymouse-theme-catalog-main
+  cancel-in-progress: false
+
+jobs:
+  catalog:
+    if: github.repository == 'jiahaomax/keymouse_setup' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: 核对主题包并生成目录、介绍和配色预览
+        shell: pwsh
+        run: ./.github/scripts/Build-ThemeCatalog.ps1
+      - name: 仅提交生成的主题资料
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git add -- themes/catalog.json themes/README.md
+          foreach ($folder in Get-ChildItem -LiteralPath themes -Directory) {
+            foreach ($suffix in 'README.md','thumbnail.jpg','images/01-home.png','images/02-palettes.png') {
+              $path = "themes/$($folder.Name)/$suffix"
+              if ((Test-Path -LiteralPath $path -PathType Leaf) -or (git --literal-pathspecs ls-files -- $path)) {
+                git --literal-pathspecs add -A -- $path
+              }
+            }
+          }
+          $files = @(git -c core.quotePath=false diff --cached --name-only)
+          if (!$files.Count) { Write-Host '主题内容未变。'; exit 0 }
+          foreach ($file in $files) {
+            if ($file -cnotmatch '^themes/(README\.md|catalog\.json|[a-z0-9-]+/(README\.md|thumbnail\.jpg|images/(01-home|02-palettes)\.png))$') {
+              throw "Unexpected path $file"
+            }
+          }
+          git -c user.name=JiahaoLiu -c user.email=78532162+jiahaomax@users.noreply.github.com commit -m '同步 Keymouse 主题目录和缩略图'
+          $identity = 'JiahaoLiu <78532162+jiahaomax@users.noreply.github.com>'
+          if ((git log -1 --format='%an <%ae>') -cne $identity -or (git log -1 --format='%cn <%ce>') -cne $identity -or
+              (git log -1 --format='%B') -match 'Co-authored-by:') { throw 'Unexpected commit identity.' }
+          git push origin HEAD:main

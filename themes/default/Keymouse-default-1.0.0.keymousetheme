@@ -1,0 +1,84 @@
+{
+  "version": 2,
+  "id": "default",
+  "title": "默认主题",
+  "author": "jiahaomax",
+  "date": "2026-12-14",
+  "release": "1.0.0",
+  "description": "经典侧栏与双屏标识。默认使用松绿，也可在同一套主题中切换浅色、深色配色。",
+  "palettes": [
+    {
+      "name": "松绿",
+      "paper": "#FAFBF9",
+      "panel": "#EBF2ED",
+      "ink": "#182826",
+      "muted": "#4B5C59",
+      "accent": "#1E634E"
+    },
+    {
+      "name": "青瓷",
+      "paper": "#F3FAF8",
+      "panel": "#DDEFEA",
+      "ink": "#133832",
+      "muted": "#365F58",
+      "accent": "#006B60"
+    },
+    {
+      "name": "深海蓝",
+      "paper": "#EFF6FF",
+      "panel": "#D9E7F9",
+      "ink": "#102D4C",
+      "muted": "#385371",
+      "accent": "#1856A0"
+    },
+    {
+      "name": "琥珀纸",
+      "paper": "#FFF9EF",
+      "panel": "#F6E6CC",
+      "ink": "#43311E",
+      "muted": "#71512F",
+      "accent": "#9B4816"
+    },
+    {
+      "name": "樱桃苏打",
+      "paper": "#FFF6F7",
+      "panel": "#FAE1E6",
+      "ink": "#482333",
+      "muted": "#794358",
+      "accent": "#A02E54"
+    },
+    {
+      "name": "紫藤",
+      "paper": "#FAF7FF",
+      "panel": "#ECE4FA",
+      "ink": "#31214E",
+      "muted": "#614C78",
+      "accent": "#7040A7"
+    },
+    {
+      "name": "石墨夜",
+      "paper": "#151A22",
+      "panel": "#222B37",
+      "ink": "#F4F7FF",
+      "muted": "#B6C5D8",
+      "accent": "#8BB9FF"
+    },
+    {
+      "name": "极光绿",
+      "paper": "#0B1D1C",
+      "panel": "#16302C",
+      "ink": "#F0FFF5",
+      "muted": "#B0D4C9",
+      "accent": "#61DAB2"
+    },
+    {
+      "name": "暗莓",
+      "paper": "#211826",
+      "panel": "#36243B",
+      "ink": "#FFF2FD",
+      "muted": "#DBC0E2",
+      "accent": "#F5A2D6"
+    }
+  ],
+  "art": []
+}
