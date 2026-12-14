@@ -29,7 +29,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: 核对主题包并生成目录、介绍和配色预览
+      - name: 核对最新主题包并生成目录、缩略图与日夜预览
         shell: pwsh
         run: ./.github/scripts/Build-ThemeCatalog.ps1
       - name: 仅提交生成的主题资料
@@ -39,7 +39,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           git add -- themes/catalog.json themes/README.md
           foreach ($folder in Get-ChildItem -LiteralPath themes -Directory) {
-            foreach ($suffix in 'README.md','thumbnail.jpg','images/01-home.png','images/02-palettes.png') {
+            foreach ($suffix in 'README.md','thumbnail.jpg','images/01-home.png','images/02-palettes.png','images/02-day.jpg','images/03-night.jpg','images/preview.json') {
               $path = "themes/$($folder.Name)/$suffix"
               if ((Test-Path -LiteralPath $path -PathType Leaf) -or (git --literal-pathspecs ls-files -- $path)) {
                 git --literal-pathspecs add -A -- $path
@@ -49,7 +49,7 @@ jobs:
           $files = @(git -c core.quotePath=false diff --cached --name-only)
           if (!$files.Count) { Write-Host '主题内容未变。'; exit 0 }
           foreach ($file in $files) {
-            if ($file -cnotmatch '^themes/(README\.md|catalog\.json|[a-z0-9-]+/(README\.md|thumbnail\.jpg|images/(01-home|02-palettes)\.png))$') {
+            if ($file -cnotmatch '^themes/(README\.md|catalog\.json|[a-z0-9-]+/(README\.md|thumbnail\.jpg|images/((01-home|02-palettes)\.png|(02-day|03-night)\.jpg|preview\.json)))$') {
               throw "Unexpected path $file"
             }
           }

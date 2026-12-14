@@ -29,7 +29,9 @@ function Get-Luminance($Color) {
     return .2126*$v[0] + .7152*$v[1] + .0722*$v[2]
 }
 function Test-Theme($t, $folder, $file) {
-    if ($t.Count -ne 9 -or $t.version -ne 2 -or $t.id -cne $folder -or $t.id -cnotmatch '^[a-z][a-z0-9-]{0,39}$' -or
+    if($t.version -eq 3 -and ($t.images -isnot [Collections.IDictionary] -or $t.images.Count -ne 4 -or
+        $t.palettes.Count -ne 2 -or $t.art.Count -or $folder -eq 'default')) {throw "Invalid illustrated theme $file"}
+    if (!(($t.Count -eq 9 -and $t.version -eq 2) -or ($t.Count -eq 10 -and $t.version -eq 3)) -or $t.id -cne $folder -or $t.id -cnotmatch '^[a-z][a-z0-9-]{0,39}$' -or
         $t.release -cnotmatch '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$' -or $file -cne "Keymouse-$folder-$($t.release).keymousetheme" -or
         $t.title -cnotmatch '^[a-zA-Z0-9_\u3400-\u9fff ·-]{1,48}$' -or $t.title.Trim() -cne $t.title -or
         $t.author -cnotmatch '^[a-zA-Z0-9_\u3400-\u9fff ·-]{1,48}$' -or $t.author.Trim() -cne $t.author -or
@@ -60,6 +62,59 @@ function Test-Theme($t, $folder, $file) {
             if ($shape[$k] -isnot [long] -or $shape[$k] -lt 0 -or $shape[$k] -gt (180+20*($k%2))) {throw 'Invalid illustration point'}
         }
     }
+}
+
+function Get-ThemePicture([string]$Encoded,[string]$Key,[int]$Width) {
+    if (!$Encoded -or $Encoded.Length -gt 3MB -or $Encoded -cnotmatch '^[a-zA-Z0-9+/]+={0,2}$') {throw "Invalid $Key"}
+    $jpeg=$Key -in 'day','night'
+    $raw=[Convert]::FromBase64String($Encoded)
+    if($raw.Length -lt 32 -or $raw.Length -gt 2MB -or
+       ($jpeg -and ($raw[0] -ne 255 -or $raw[1] -ne 216 -or $raw[-2] -ne 255 -or $raw[-1] -ne 217)) -or
+       (!$jpeg -and [BitConverter]::ToString($raw,0,8) -ne '89-50-4E-47-0D-0A-1A-0A')) {throw "Invalid $Key format"}
+    $inputStream=[IO.MemoryStream]::new($raw,$false)
+    $output=[IO.MemoryStream]::new()
+    $source=$null;$target=$null;$g=$null
+    try {
+        $source=[Drawing.Image]::FromStream($inputStream,$false,$false)
+        $w=$source.Width;$h=$source.Height
+        if($w -lt 64 -or $h -lt 64 -or $w -gt 2560 -or $h -gt 1600 -or ($jpeg -and $h -gt $w) -or
+           ($Key -eq 'stickers' -and ($w -ne $h -or $w%4 -or $w -gt 1280)) -or
+           ($Key -eq 'portrait' -and ($w -gt 1024 -or $h -gt 1024))) {throw "Invalid $Key dimensions"}
+        $width=[Math]::Min($width,$w)
+        $height=[int][Math]::Round($width*$h/$w)
+        if($height -lt 64){$width=[int][Math]::Ceiling($w*64/$h);$height=64}
+        $target=[Drawing.Bitmap]::new($width,$height)
+        $g=[Drawing.Graphics]::FromImage($target)
+        $g.InterpolationMode='HighQualityBicubic'
+        $g.PixelOffsetMode='Half'
+        $g.DrawImage($source,0,0,$width,$height)
+        $format=if($jpeg){[Drawing.Imaging.ImageFormat]::Jpeg}else{[Drawing.Imaging.ImageFormat]::Png}
+        $target.Save($output,$format)
+        return ,$output.ToArray()
+    } finally {
+        foreach($part in $g,$target,$source,$inputStream,$output){if($part){$part.Dispose()}}
+    }
+}
+function New-Sample($t,[string]$images) {
+    $small=[ordered]@{}
+    foreach($slot in 'day','night','stickers','portrait'){
+        $width=switch($slot){'stickers'{192};'portrait'{160};default{512}}
+        $small[$slot]=[Convert]::ToBase64String((Get-ThemePicture $t.images[$slot] $slot $width))
+        if($slot -in 'day','night'){
+            $name=if($slot -eq 'day'){'02-day.jpg'}else{'03-night.jpg'}
+            $path=Join-Path $images $name
+            Assert-Ordinary $path
+            [IO.File]::WriteAllBytes($path,(Get-ThemePicture $t.images[$slot] $slot 1200))
+        }
+    }
+    $sample=[ordered]@{}
+    foreach($key in $t.Keys){$sample[$key]=$t[$key]}
+    $sample.images=$small
+    $path=Join-Path $images 'preview.json'
+    $json=ConvertTo-Json -InputObject $sample -Depth 8 -Compress
+    if([Text.Encoding]::UTF8.GetByteCount($json) -ge 512KB){throw 'Preview too large'}
+    Write-Doc $path $json
+    return [ordered]@{name='preview.json';size=(Get-Item -LiteralPath $path).Length;sha256=(Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant()}
 }
 
 function New-Picture($theme,[string]$Target,[string]$Mode) {
@@ -122,50 +177,80 @@ function New-Picture($theme,[string]$Target,[string]$Mode) {
                 }
             }
         } else {
-            $on=if((Get-Luminance (Get-Color $p.accent)) -gt .179){'#000000'}else{'#FFFFFF'}
+            $amber=$theme.id -eq 'default' -and $p.name -eq '琥珀纸'
+            $button=if($amber){'#FFB131'}else{$p.accent}
+            $on=if($amber){$p.ink}elseif((Get-Luminance (Get-Color $p.accent)) -gt .179){'#000000'}else{'#FFFFFF'}
             Box $p.panel 0 0 238 540
-            Box $p.accent 27 45 14 23 4
-            Box $p.accent 44 38 14 23 4
+            Box $button 27 38 32 32 9
+            Box $on 34 51 7 12 2
+            Box $on 44 45 7 12 2
             Caption 'Keymouse' 66 33 26 $p.ink $true
-            $nav=if($cjk){'工作台','输入','设置'}else{'Workspace','Input','Settings'}
-            Box $p.accent 18 112 202 49 11
-            Caption $nav[0] 39 121 22 $on $true
-            Caption $nav[1] 39 184 22 $p.muted
-            Caption $nav[2] 39 247 22 $p.muted
-            if($theme.art.Count) {
-                $state=$g.Save()
-                $g.TranslateTransform(0,276)
-                $g.ScaleTransform(1.3222,1.3222)
-                foreach($op in $theme.art) {
-                    $b=Brush $p[$op[1]]
-                    if($op[0] -eq 'oval'){ $g.FillEllipse($b,$op[2],$op[3],$op[4],$op[5]); continue }
-                    $points=[Drawing.PointF[]]@(for($j=2;$j -lt $op.Count;$j+=2){[Drawing.PointF]::new($op[$j],$op[$j+1])})
-                    if($op[0] -eq 'polygon'){$g.FillPolygon($b,$points)}else{$pen=[Drawing.Pen]::new($b,1);$resources.Add($pen);$g.DrawLines($pen,$points)}
-                }
-                $g.Restore($state)
-            }
+            $nav=if($cjk){'我的设备','配对新电脑','设置'}else{'My devices','Pair device','Settings'}
+            Caption $nav[0] 26 108 22 $p.ink $true
+            Box $p.paper 14 158 210 48 8
+            Caption $(if($cjk){'书房电脑'}else{'Desktop'}) 28 166 21 $p.ink
+            Caption $nav[1] 25 418 22 $p.ink
+            Caption $nav[2] 25 477 22 $p.muted
             $title=if($cjk){$theme.title}else{'Keymouse'}
-            $note=if($cjk){"$($theme.palettes.Count) 种配色   /   $($p.name)"}else{"$($theme.palettes.Count) color options"}
-            Caption $title 284 38 38 $p.ink $true 620
-            Caption $note 287 98 23 $p.muted
-            Box $p.panel 288 166 620 198 19
-            Box $p.accent 333 222 107 69 9
-            Box $p.panel 339 228 95 57 4
-            Box $p.accent 381 290 10 13
-            Box $p.accent 362 302 48 6 3
-            Box $p.ink 398 258 66 44 5
-            Box $p.paper 403 263 56 34 2
-            Box $p.ink 392 301 78 6 2
-            $device=if($cjk){'我的电脑'}else{'My computer'}
-            $status=if($cjk){'已连接   ·   局域网'}else{'Connected   /   LAN'}
-            Caption $device 510 215 29 $p.ink $true
-            Caption $status 511 269 22 $p.muted
-            $k=0
-            foreach($key in 'paper','panel','ink','muted','accent'){
-                $x=288+$k*127
-                Box $p.muted $x 415 110 54 11
-                Box $p[$key] ($x+1) 416 108 52 10
-                $k++
+            Caption $title 282 44 34 $p.ink $true 620
+            Caption $(if($cjk){$p.name}else{"$($theme.palettes.Count) colors"}) 284 99 21 $p.muted
+            Box $p.panel 286 155 626 280 12
+            if($theme.version -eq 3) {
+                foreach($key in 'day','portrait'){
+                    $bytes=[Convert]::FromBase64String($theme.images[$key])
+                    $mem=[IO.MemoryStream]::new($bytes,$false)
+                    $resources.Add($mem)
+                    $pic=[Drawing.Image]::FromStream($mem)
+                    $resources.Add($pic)
+                    $state=$g.Save()
+                    if($key -eq 'day'){
+                        $g.SetClip([Drawing.Rectangle]::new(286,155,626,280))
+                        $scale=[Math]::Max(626/$pic.Width,280/$pic.Height)
+                        $pw=[int]($pic.Width*$scale);$ph=[int]($pic.Height*$scale)
+                        $g.DrawImage($pic,[int](286+(626-$pw)*.6),[int](155+(280-$ph)*.4),$pw,$ph)
+                    } else {
+                        $scale=[Math]::Min(200/$pic.Width,166/$pic.Height)
+                        $pw=[int]($pic.Width*$scale);$ph=[int]($pic.Height*$scale)
+                        $g.DrawImage($pic,[int](119-$pw/2),(398-$ph),$pw,$ph)
+                    }
+                    $g.Restore($state)
+                }
+            }
+            if($theme.version -eq 2) {
+                if($theme.art.Count) {
+                    $state=$g.Save()
+                    $g.TranslateTransform(42,221)
+                    $g.ScaleTransform(.85,.85)
+                    foreach($op in $theme.art) {
+                        $b=Brush $p[$op[1]]
+                        if($op[0] -eq 'oval'){$g.FillEllipse($b,$op[2],$op[3],$op[4],$op[5]);continue}
+                        $points=[Drawing.PointF[]]@(for($j=2;$j -lt $op.Count;$j+=2){[Drawing.PointF]::new($op[$j],$op[$j+1])})
+                        if($op[0] -eq 'polygon'){$g.FillPolygon($b,$points)}else{$pen=[Drawing.Pen]::new($b,1);$resources.Add($pen);$g.DrawLines($pen,$points)}
+                    }
+                    $g.Restore($state)
+                }
+                $dark=if((Get-Luminance (Get-Color $p.ink)) -lt .179){$p.ink}else{$p.panel}
+                Box $dark 286 155 626 280 12
+                $text=if($dark -eq $p.ink){$p.paper}else{$p.ink}
+                Caption $(if($cjk){'书房电脑'}else{'Desktop'}) 329 227 31 $text $true 320
+                Caption $(if($cjk){'在线   ·   局域网'}else{'Online   /   LAN'}) 331 281 19 $text
+                Box $text 739 243 98 68 7
+                Box $dark 744 248 88 58 4
+                Box $text 783 310 10 15
+                Box $text 759 324 58 5 2
+                Box $button 795 278 67 46 6
+                Box $dark 800 283 57 36 2
+                Box $button 787 324 83 5 2
+            }
+            $x=if($theme.version -eq 3){326}else{332}
+            $buttonY=if($theme.version -eq 3){286}else{332}
+            Box $button $x $buttonY 218 52 10
+            Caption $(if($cjk){'请求查看画面   →'}else{'Request view   →'}) ($x+27) ($buttonY+9) 21 $on $true 185
+            $keys='paper','panel','ink','muted','accent'
+            for($i=0;$i -lt $keys.Count;$i++){
+                $x=286+$i*128
+                Box $p.muted $x 463 106 34 8
+                Box $p[$keys[$i]] ($x+1) 464 104 32 8
             }
         }
         $format=if($Mode -eq 'thumbnail'){[Drawing.Imaging.ImageFormat]::Jpeg}else{[Drawing.Imaging.ImageFormat]::Png}
@@ -182,7 +267,7 @@ Assert-Ordinary $root
 $catalogFile=Join-Path $root 'catalog.json'
 Assert-Ordinary $catalogFile
 $records=[Collections.Generic.List[object]]::new()
-$index=@('# Keymouse 主题库','','<!-- keymouse-generated -->','','在 Keymouse 的「设置 → 预览主题」中选择一套主题，再选择其中的配色。每个文件夹是一套主题，更新时替换其中的主题包即可。','')
+$index=@('# Keymouse 主题库','','<!-- keymouse-generated -->','','在 Keymouse 的「设置 → 通用 → 外观与主题 → 预览主题」中选择一套主题，再选择其中的配色。每个文件夹是一套主题。更新时上传版本号更高的包，目录会自动采用最新版。','')
 $folders=@(Get-ChildItem -LiteralPath $root -Directory -Force | Sort-Object Name)
 if($folders.Count -gt 100 -or (Get-ChildItem -LiteralPath $root -File -Filter '*.keymousetheme')) { throw 'Use themes/<id>/Keymouse-<id>-<version>.keymousetheme (up to 100 themes).' }
 foreach ($folder in $folders) {
@@ -196,7 +281,7 @@ foreach ($folder in $folders) {
         $guide=Join-Path $folder.FullName 'README.md'
         Assert-Ordinary $guide
         if ((Test-Path -LiteralPath $guide) -and [IO.File]::ReadAllText($guide).Contains('<!-- keymouse-generated -->')) {
-            foreach($suffix in 'images/01-home.png','images/02-palettes.png','thumbnail.jpg','README.md'){
+            foreach($suffix in 'images/01-home.png','images/02-palettes.png','images/02-day.jpg','images/03-night.jpg','images/preview.json','thumbnail.jpg','README.md'){
                 $oldPath=Join-Path $folder.FullName $suffix
                 Assert-Ordinary $oldPath
                 if(Test-Path -LiteralPath $oldPath -PathType Leaf){Remove-Item -LiteralPath $oldPath}
@@ -204,10 +289,19 @@ foreach ($folder in $folders) {
         }
         continue
     }
-    if ($packages.Count -ne 1 -or $packages[0].Length -gt 32768) { throw "Expect one theme package under $id (32 KiB max)" }
-    $file=$packages[0]
+    # Retain previous releases on GitHub, but publish a single listing for each ID.
+    $versions=@{}
+    foreach($candidate in $packages){
+        Assert-Ordinary $candidate.FullName
+        if($candidate.Name -cnotmatch "^Keymouse-$id-([0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4})\.keymousetheme$" -or $candidate.Length -gt 6MB) {throw "Invalid package under $id"}
+        $v=[Version]$Matches[1]
+        if($versions.ContainsKey($v)){throw "Ambiguous release under $id"}
+        $versions[$v]=$candidate
+    }
+    $file=$versions[($versions.Keys|Sort-Object -Descending|Select-Object -First 1)]
     Assert-Ordinary $file.FullName
     $t=[IO.File]::ReadAllText($file.FullName,[Text.UTF8Encoding]::new($false,$true)) | ConvertFrom-Json -AsHashtable -Depth 8
+    if ($t.version -eq 2 -and $file.Length -gt 32KB) {throw 'Color package exceeds 32 KiB'}
     Test-Theme $t $id $file.Name
     $path="themes/$id/$($file.Name)"
     $changed=$t.date
@@ -220,26 +314,47 @@ foreach ($folder in $folders) {
     }
     [void][IO.Directory]::CreateDirectory($images)
     $cover=Join-Path $folder.FullName 'thumbnail.jpg'
-    New-Picture $t $cover 'thumbnail'
+    $preview=$null
+    $entries=@('01-home.png','02-palettes.png')
+    if($t.version -eq 3) {
+        $preview=New-Sample $t $images
+        $entries+='02-day.jpg','03-night.jpg'
+        Assert-Ordinary $cover
+        [IO.File]::WriteAllBytes($cover,(Get-ThemePicture $t.images.day 'day' 360))
+    } else {
+        New-Picture $t $cover 'thumbnail'
+        $guide=Join-Path $folder.FullName 'README.md'
+        Assert-Ordinary $guide
+        if((Test-Path -LiteralPath $guide) -and [IO.File]::ReadAllText($guide).Contains('<!-- keymouse-generated -->')){
+            foreach($old in '02-day.jpg','03-night.jpg','preview.json'){
+                $path=Join-Path $images $old
+                Assert-Ordinary $path
+                if(Test-Path -LiteralPath $path -PathType Leaf){Remove-Item -LiteralPath $path}
+            }
+        }
+    }
     New-Picture $t (Join-Path $images '01-home.png') 'home'
     New-Picture $t (Join-Path $images '02-palettes.png') 'palettes'
     $names=($t.palettes | ForEach-Object { $_.name }) -join '、'
     $description=@("# $($t.title)",'','<!-- keymouse-generated -->','',"开发者：$($t.author)",'',"更新日期：$changed　·　版本 $($t.release)",'',$t.description,'',"## 配色（$($t.palettes.Count) 种）",'',$names,'',"[$($file.Name)]($($file.Name))",'','![主题预览](images/01-home.png)','','![配色一览](images/02-palettes.png)')
+    if($preview) { $description+=@('','![日间](images/02-day.jpg)','','![夜间](images/03-night.jpg)') }
     Write-Doc (Join-Path $folder.FullName 'README.md') ($description -join [char]10)
     $index+=@("## [$($t.title)]($id/)",'',"开发者：$($t.author)　·　$changed　·　$($t.palettes.Count) 种配色",'',"[![预览 $($t.title)]($id/thumbnail.jpg)]($id/)",'',$t.description,'')
-    $gallery=@(foreach ($name in '01-home.png','02-palettes.png') {
+    $gallery=@(foreach ($name in $entries) {
         $image=Get-Item -LiteralPath (Join-Path $images $name)
         [ordered]@{name=$name;size=$image.Length;sha256=(Get-FileHash -LiteralPath $image.FullName).Hash.ToLowerInvariant()}
     })
-    $records.Add([ordered]@{
+    $record=[ordered]@{
         type='file';folder=$id;name=$file.Name;size=$file.Length;sha=$blob;title=$t.title;release=$t.release
         author=$t.author;updated=$changed;description=$t.description;palettes=@($t.palettes|ForEach-Object {$_.name})
         sha256=(Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant()
         thumbnailSha256=(Get-FileHash -LiteralPath $cover).Hash.ToLowerInvariant()
         images=$gallery
-    })
+    }
+    if($preview){$record.preview=$preview}
+    $records.Add($record)
 }
-$catalog=[ordered]@{format=2;repository=$(if($offline){'local'}else{$repo});themes=$records.ToArray()}
+$catalog=[ordered]@{format=2;revision=$(if($offline){'local'}else{git log -1 --format=%H -- 'themes/*/*.keymousetheme' '.github/scripts/Build-ThemeCatalog.ps1'});repository=$(if($offline){'local'}else{$repo});themes=$records.ToArray()}
 $json=ConvertTo-Json -InputObject $catalog -Depth 10
 if([Text.Encoding]::UTF8.GetByteCount($json) -gt 512KB-4){throw 'Catalog too large'}
 Write-Doc $catalogFile $json
