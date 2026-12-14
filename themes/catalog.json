@@ -1,43 +1,89 @@
 {
   "format": 2,
+  "revision": "3168234901c3e5f8aeba7099afcbb26424e845f5",
   "repository": "jiahaomax/keymouse_setup",
   "themes": [
     {
       "type": "file",
       "folder": "default",
-      "name": "Keymouse-default-1.0.0.keymousetheme",
-      "size": 1801,
-      "sha": "a1e57426750d5b1f5ae5328bfa1d0e245b70f68e",
+      "name": "Keymouse-default-1.1.0.keymousetheme",
+      "size": 1816,
+      "sha": "5c46ce814b91c6274a0f5a63615b72bc75cb56ce",
       "title": "默认主题",
-      "release": "1.0.0",
+      "release": "1.1.0",
       "author": "jiahaomax",
       "updated": "2026-12-14",
-      "description": "经典侧栏与双屏标识。默认使用松绿，也可在同一套主题中切换浅色、深色配色。",
+      "description": "黄橘色主按钮与简洁的设备标识。初始使用琥珀纸，可切换松绿、青瓷、深海蓝等九种配色。",
       "palettes": [
+        "琥珀纸",
         "松绿",
         "青瓷",
         "深海蓝",
-        "琥珀纸",
         "樱桃苏打",
         "紫藤",
         "石墨夜",
         "极光绿",
         "暗莓"
       ],
-      "sha256": "65b9d69c96f800d736c746fca320d6157bdff44984069b15b0aa821ccf7f82d9",
-      "thumbnailSha256": "27036d8ac6e7b183255c3f1862b08643a70bdcf9e9e6122ea00eae323dff8103",
+      "sha256": "2cc4bac221662cd054d309c183de6b72fe3fba671f26602c0010d1aee6977499",
+      "thumbnailSha256": "6245342854e233aac8a0098b7be0b63611abe9bb91b56390b83e350e2e2680e2",
       "images": [
         {
           "name": "01-home.png",
-          "size": 20411,
-          "sha256": "c63063f8f078653c7819f7659513fe0ca195d8a90e210ca02c34f35cc3996a86"
+          "size": 20855,
+          "sha256": "7ce7601589fa0ea1a89caa6421ccd548f14a386471d417e66dd124b9416d9c94"
         },
         {
           "name": "02-palettes.png",
-          "size": 34301,
-          "sha256": "cf06023a92467129158c060334b7a0c6d069012ac08e4a38ce0aa8dd1cdc9716"
+          "size": 34334,
+          "sha256": "f6464a4237b999e0c01412dcb3899e4e1efca11d37deb07820120fbefb780f24"
         }
       ]
+    },
+    {
+      "type": "file",
+      "folder": "maodie",
+      "name": "Keymouse-maodie-1.0.0.keymousetheme",
+      "size": 3439583,
+      "sha": "b80169d1a3d414596879603c3d0ae8852dcfee85",
+      "title": "耄耋主题",
+      "release": "1.0.0",
+      "author": "jiahaomax",
+      "updated": "2026-12-14",
+      "description": "白天趴在窗边的路由器上，夜里守着一盏台灯。切换日夜场景，在设备、配对、设置和工具中遇见耄耋。",
+      "palettes": [
+        "窗边日光",
+        "台灯夜色"
+      ],
+      "sha256": "9e1f3fe548e0e16ba8fcb6d4e55400ac88d9089ad40b7c45ac9a52aa42067a7c",
+      "thumbnailSha256": "7946f20ba4ae46be7a87a881b4b0e949a0ad4c111ad7385dcf9f113510250848",
+      "images": [
+        {
+          "name": "01-home.png",
+          "size": 582575,
+          "sha256": "b7e4cb92b61803871f13dcb40afff457df17fe38ae82f5eca82afcba8c3ec393"
+        },
+        {
+          "name": "02-palettes.png",
+          "size": 10304,
+          "sha256": "20975a876b1c38b4d6b77147f0c7219025698bb645a036cf46f299978d27624b"
+        },
+        {
+          "name": "02-day.jpg",
+          "size": 314913,
+          "sha256": "e590095080dac5d6108d49daf2aef4f7408716a9deac1736d2e41054f1c1b0b7"
+        },
+        {
+          "name": "03-night.jpg",
+          "size": 293430,
+          "sha256": "3c9da6a37041181f4b7a884f922ddc5a6879e9edab352a79e8143c277a63334b"
+        }
+      ],
+      "preview": {
+        "name": "preview.json",
+        "size": 305592,
+        "sha256": "34ca95fe96737b4d196c7eeacd79f5ba4f0efee12773129c44cc8c9e83ba6eb6"
+      }
     }
   ]
 }
